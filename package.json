@@ -1,0 +1,7 @@
+{
+  "name": "jarvis-kalender",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JARVIS Kalender als iPhone-App mit ElevenLabs-Stimme",
+  "engines": { "node": ">=20" }
+}

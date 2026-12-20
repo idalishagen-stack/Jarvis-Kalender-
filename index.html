@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JARVIS</title>
+<meta name="description" content="JARVIS, dein Kalender mit Sprachassistentin.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: eine Spalte (max. 520px). Unten schwebt ein Dock, die Energiekugel sitzt als Sprachbutton in der Mitte. */
+:root{
+  --bg:#000; --fg:#f2f5fa; --mute:#8d97a9; --faint:#566074;
+  --blue:#2e8bff; --blue-hi:#7cc0ff; --blue-glow:rgba(46,139,255,.38);
+  --glass:rgba(255,255,255,.06); --glass-hi:rgba(255,255,255,.10); --line:rgba(255,255,255,.10);
+  --ok:#34d399; --warn:#fbbf24; --bad:#ff5d6c;
+  --f-body:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,sans-serif;
+  --f-disp:'Space Grotesk','SF Pro Display',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+html.intro,html.sheet-open{overflow:hidden}
+body{color:var(--fg);font:400 15px/1.4 var(--f-body);-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue-hi);outline-offset:2px}
+.mute{color:var(--mute)}
+.app{max-width:520px;margin:0 auto;padding-block:8px 160px;display:grid;gap:14px}
+html.intro .app,html.intro .dock{visibility:hidden}
+
+/* Glas */
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:22px;
+  -webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.eyebrow{font:600 11px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--blue-hi)}
+
+/* Kopf */
+.top{display:grid;gap:12px;padding-top:6px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.wm{font:700 15px var(--f-disp);letter-spacing:.34em;color:var(--blue-hi);text-shadow:0 0 18px var(--blue-glow)}
+.hello{color:var(--mute);font-size:13px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:15px;background:var(--glass);border:1px solid var(--line)}
+.seg button{padding:9px 0;border-radius:12px;font-weight:500;color:var(--mute);transition:background .25s,color .25s,box-shadow .25s}
+.seg button[aria-selected=true]{background:rgba(46,139,255,.22);color:#fff;box-shadow:0 0 0 1px rgba(46,139,255,.5) inset,0 0 18px rgba(46,139,255,.25)}
+.nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px}
+.ib{height:44px;border-radius:14px;background:var(--glass);border:1px solid var(--line);display:grid;place-items:center}
+.ttl{text-align:center;font:600 17px/1.2 var(--f-disp);text-wrap:balance}
+.ttl small{display:block;color:var(--mute);font:400 12px var(--f-body);margin-top:3px}
+.lnk{color:var(--blue-hi);font:500 12px var(--f-body)}
+.legend{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.legend::-webkit-scrollbar{display:none}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--glass);font-size:13px;white-space:nowrap;transition:opacity .2s}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.chip[aria-pressed=false]{opacity:.38}
+
+/* Nächster Termin */
+.next{padding:16px 18px;display:grid;gap:6px;position:relative;overflow:hidden;text-align:left;width:100%}
+.next::after{content:"";position:absolute;right:-40px;bottom:-60px;width:170px;height:170px;border-radius:50%;background:radial-gradient(closest-side,rgba(46,139,255,.30),transparent);pointer-events:none}
+.nt{font:600 21px/1.2 var(--f-disp)}
+.nm{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.nm .when{color:var(--blue-hi);font-weight:500}
+.dotl{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);display:inline-block;margin-right:-6px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;font-size:13px;color:var(--mute)}
+.banner button{color:var(--blue-hi);font-weight:500;white-space:nowrap}
+
+/* Ansicht */
+.view{padding:10px;overflow:hidden}
+.sc{height:min(58vh,520px);overflow-y:auto;border-radius:14px;position:relative}
+.ghead{display:grid;grid-template-columns:34px repeat(var(--n),1fr);position:sticky;top:0;z-index:6;background:rgba(8,10,15,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.gh{display:grid;justify-items:center;gap:1px;padding:6px 0;color:var(--mute)}
+.gh small{font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.gh b{font:600 15px var(--f-disp);width:28px;height:28px;display:grid;place-items:center;border-radius:50%;color:var(--fg)}
+.gh.today b{background:var(--blue);box-shadow:0 0 14px var(--blue-glow)}
+.gh.sel:not(.today) b{box-shadow:0 0 0 1.5px var(--blue) inset}
+.gbody{display:grid;grid-template-columns:34px repeat(var(--n),1fr);padding-top:10px}
+.gut{position:relative}
+.gut i{position:absolute;right:6px;font:500 10px var(--f-body);font-style:normal;color:var(--faint);transform:translateY(-6px)}
+.gcol{position:relative;border-left:1px solid rgba(255,255,255,.05);background-image:repeating-linear-gradient(to bottom,rgba(255,255,255,.07) 0 1px,transparent 1px var(--hh))}
+.ev{position:absolute;border-radius:9px;padding:4px 6px;overflow:hidden;text-align:left;border-left:3px solid var(--c);background:var(--cbg);color:#fff;font-size:12px;line-height:1.2}
+.ev b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev span{display:block;color:rgba(255,255,255,.72);font-size:11px;white-space:nowrap}
+.ev.ex{outline:1px dashed rgba(255,255,255,.28);outline-offset:-1px}
+.compact .ev{font-size:9.5px;padding:2px 3px;border-left-width:2px;border-radius:6px}
+.compact .ev b{white-space:normal;word-break:break-word;line-height:1.1}
+.now{position:absolute;left:0;right:0;height:0;border-top:1.5px solid var(--blue-hi);z-index:3;pointer-events:none}
+.now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--blue-hi);box-shadow:0 0 10px var(--blue)}
+
+/* Monat */
+.mh,.mg{display:grid;grid-template-columns:repeat(7,1fr)}
+.mh span{text-align:center;font:600 11px var(--f-body);letter-spacing:.08em;color:var(--faint);padding:4px 0 8px;text-transform:uppercase}
+.mc{aspect-ratio:1/1.02;display:grid;grid-template-rows:auto 1fr;justify-items:center;align-content:start;gap:3px;padding:4px 0;border-radius:14px}
+.mc>span{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-weight:500}
+.mc.oth{color:var(--faint)}
+.mc.today>span{background:var(--blue);box-shadow:0 0 14px var(--blue-glow);color:#fff}
+.mc.sel:not(.today)>span{box-shadow:0 0 0 1.5px var(--blue) inset}
+.dots{display:flex;gap:3px;min-height:6px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.agenda{display:grid;gap:8px;padding:12px 4px 4px;margin-top:8px;border-top:1px solid var(--line)}
+.agh{font:600 15px var(--f-disp)}
+.ar{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border-left:3px solid var(--c)}
+.ar .at{font:600 14px var(--f-disp)}
+.ar small,.ar .at small{display:block;color:var(--mute);font:400 12px var(--f-body)}
+
+/* Freie Zeiten */
+.free{padding:16px 18px;display:grid;gap:12px}
+.fh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.ft{font:600 18px var(--f-disp);margin-top:2px}
+.tot{color:var(--ok);font-weight:500;font-size:14px;white-space:nowrap}
+.slots{display:flex;flex-wrap:wrap;gap:8px}
+.slot{display:grid;padding:9px 13px;border-radius:14px;border:1px solid rgba(46,139,255,.38);background:rgba(46,139,255,.10);text-align:left}
+.slot b{font:600 14px var(--f-disp)}
+.slot small{color:var(--mute);font-size:12px}
+.fn{color:var(--faint);font-size:12.5px;margin:0}
+
+/* Dock */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-between;align-items:center;
+  padding:14px max(20px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to top,var(--bg) 58%,rgba(0,0,0,0));transition:opacity .8s}
+.rb{width:52px;height:52px;border-radius:50%;background:var(--glass-hi);border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:grid;place-items:center}
+.rb.pri{background:var(--blue);border-color:transparent;box-shadow:0 8px 26px rgba(46,139,255,.45)}
+.rb svg{width:22px;height:22px}
+
+/* Energiekugel */
+.orb-wrap{position:fixed;left:50%;width:360px;height:360px;margin-left:-180px;z-index:60;transform-origin:50% 50%;cursor:pointer;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 40px - 180px);transform:scale(.3);
+  transition:bottom 1.7s cubic-bezier(.62,0,.2,1),transform 1.7s cubic-bezier(.62,0,.2,1)}
+html.intro .orb-wrap{bottom:calc(50% - 180px);transform:scale(.88);z-index:110}
+.orb-wrap.no-anim{transition:none!important}
+#orbc{display:block;width:360px;height:360px}
+
+/* Startbildschirm */
+#intro{position:fixed;inset:0;z-index:100;background:#000;opacity:1;transition:opacity 1.1s ease,visibility 0s 1.1s}
+#intro.gone{opacity:0;visibility:hidden;pointer-events:none}
+.intro-top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 34px);left:0;right:0;text-align:center;font:700 14px var(--f-disp);letter-spacing:.5em;padding-left:.5em;color:var(--blue-hi);opacity:.85}
+.intro-hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 64px);text-align:center;color:var(--mute);font-size:14px;letter-spacing:.06em;animation:breathe 2.6s ease-in-out infinite;transition:opacity .5s}
+.intro-hint.off{opacity:0;animation:none}
+.intro-cap{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);text-align:center;padding:0 28px;font:500 21px/1.35 var(--f-disp);text-wrap:balance;opacity:0;transform:translateY(8px);transition:opacity .7s,transform .7s}
+.intro-cap.on{opacity:1;transform:none}
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:.95}}
+
+/* Sheets */
+.scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .25s}
+.scrim.open{opacity:1}
+.sheet{position:fixed;left:50%;bottom:0;z-index:80;width:min(100%,560px);max-height:88vh;max-height:88dvh;overflow-y:auto;
+  transform:translate(-50%,100%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  background:rgba(12,15,22,.94);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);
+  border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;
+  padding:10px max(20px,env(safe-area-inset-right,0px)) calc(26px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.sheet.open{transform:translate(-50%,0)}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 14px}
+.sheet h2{font:600 22px var(--f-disp);margin:0}
+.fld{display:grid;gap:6px;margin-top:14px}
+.fld>span{font:600 11px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=text],input[type=password],input[type=date],input[type=time],textarea{width:100%;min-width:0;min-height:46px;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--fg);font:16px var(--f-body);outline:none;color-scheme:dark}
+input[type=text],input[type=password],textarea{-webkit-appearance:none;appearance:none}
+textarea{resize:none}
+select{width:100%;min-height:46px;padding:11px 13px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--fg);font:16px var(--f-body);color-scheme:dark}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:32px;margin:0}
+.rv{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.rv output{color:var(--blue-hi);font-weight:500;font-variant-numeric:tabular-nums}
+input:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(46,139,255,.25)}
+input:disabled{opacity:.5}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.cat{display:flex;align-items:center;gap:9px;padding:12px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.04);text-align:left}
+.cat i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.cat[aria-checked=true]{border-color:var(--c);background:var(--cbg)}
+.err{color:#ff9aa4;font-size:13.5px;min-height:1.2em;margin:12px 0 0}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts.col{flex-direction:column}
+.btn{height:50px;padding:0 22px;border-radius:15px;background:var(--blue);color:#fff;font-weight:600;box-shadow:0 8px 28px rgba(46,139,255,.35);flex:1}
+.btn.ghost{background:var(--glass-hi);box-shadow:none;border:1px solid var(--line);font-weight:500}
+.btn.danger{background:rgba(255,93,108,.18);color:#ff9aa4;border:1px solid rgba(255,93,108,.5);box-shadow:none}
+.grp{display:grid;gap:10px;margin-top:20px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px}
+.srow small,.st small{display:block;color:var(--mute);font-size:12.5px}
+.sw{width:52px;height:32px;border-radius:99px;background:var(--glass-hi);border:1px solid var(--line);position:relative;flex:none;transition:background .2s}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--blue)}
+.sw[aria-checked=true] i{transform:translateX(20px)}
+.st{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}
+.st b{font-weight:500;display:block}
+.pill{flex:none;font:600 11px var(--f-body);padding:4px 9px;border-radius:99px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:rgba(52,211,153,.12)}
+.pill.no{color:var(--warn);background:rgba(251,191,36,.12)}
+.jt{font:700 26px var(--f-disp);letter-spacing:.2em;color:var(--blue-hi);text-shadow:0 0 22px var(--blue-glow)}
+.qa{display:flex;flex-wrap:wrap;gap:8px}
+.q{padding:11px 15px;border-radius:14px;border:1px solid rgba(46,139,255,.4);background:rgba(46,139,255,.12);font-weight:500}
+.out{padding:14px;border-radius:14px;background:rgba(255,255,255,.05);color:var(--mute);font-size:14.5px;line-height:1.5}
+.chat{display:flex;gap:8px}
+.mic{width:46px;height:46px;border-radius:13px;border:1px solid var(--line);background:rgba(255,255,255,.04);display:grid;place-items:center;opacity:.5;flex:none}
+
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);transform:translate(-50%,10px);z-index:90;max-width:min(92vw,440px);padding:11px 16px;border-radius:14px;background:rgba(20,26,38,.96);border:1px solid var(--line);font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){
+  .orb-wrap{transition-duration:.01s}.sheet,.scrim,#intro{transition-duration:.01s}.intro-hint{animation:none;opacity:.8}
+}
+</style>
+
+<div id="intro" role="button" aria-label="Zum Starten antippen">
+  <div class="intro-top">JARVIS</div>
+  <div class="intro-hint" id="intro-hint">Zum Starten antippen</div>
+  <div class="intro-cap" id="intro-cap" aria-live="polite"></div>
+</div>
+
+<main class="app">
+  <header class="top">
+    <div class="brand"><span class="wm">JARVIS</span><span class="hello" id="hello"></span></div>
+    <div class="seg" role="tablist" aria-label="Ansicht">
+      <button role="tab" data-v="day">Tag</button>
+      <button role="tab" data-v="week">Woche</button>
+      <button role="tab" data-v="month">Monat</button>
+    </div>
+    <div class="nav">
+      <button class="ib" id="b-prev" aria-label="Zurück"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ttl" id="ttl"></div>
+      <button class="ib" id="b-next" aria-label="Weiter"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </header>
+  <button class="next glass" id="next"></button>
+  <div class="banner glass" id="banner" hidden></div>
+  <section class="view glass" id="view" aria-live="polite"></section>
+  <section class="free glass" id="free"></section>
+</main>
+
+<nav class="dock">
+  <button class="rb" id="b-set" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="rb pri" id="b-add" aria-label="Neuer Termin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</nav>
+
+<div class="orb-wrap no-anim" id="orb" role="button" tabindex="0" aria-label="Jarvis"><canvas id="orbc"></canvas></div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden><div class="grab"></div><div id="sheet-body"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var root=document.documentElement;
+root.classList.add('intro');
+
+/* ---------- Grunddaten ---------- */
+var CATS={studium:{n:'Studium',c:'#a78bfa'},arbeit:{n:'Arbeit',c:'#22d3ee'},gym:{n:'Gym',c:'#34d399'},privat:{n:'Privates',c:'#fb923c'}};
+var START=6,END=24,WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
+var pad=function(n){return String(n).padStart(2,'0')};
+var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var pd=function(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+var tm=function(s){var a=s.split(':').map(Number);return a[0]*60+a[1]};
+var mt=function(n){return pad(Math.floor(n/60))+':'+pad(n%60)};
+var addDays=function(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x};
+var mondayOf=function(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+var isoWeek=function(d){var t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));var dn=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-dn);var y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var rgba=function(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')'};
+var dur=function(m){var h=Math.floor(m/60),r=m%60;return (h?h+' Std':'')+(h&&r?' ':'')+(r?r+' Min':'')};
+var uid=function(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)};
+var F=function(o){return new Intl.DateTimeFormat('de-DE',o)};
+var fLong=F({weekday:'long',day:'numeric',month:'long'}),fMonth=F({month:'long',year:'numeric'}),fShort=F({day:'numeric',month:'short'}),fWd=F({weekday:'long'});
+var nowMin=function(){var n=new Date();return n.getHours()*60+n.getMinutes()};
+
+/* ---------- Speicher (lokal, soweit verfügbar) ---------- */
+var storageOK=true;
+try{localStorage.setItem('jarvis.t','1');localStorage.removeItem('jarvis.t')}catch(e){storageOK=false}
+function sget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function sset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){storageOK=false}}
+var settings=Object.assign({voice:true,vid:'auto',rate:.88,pitch:.92,ws:'07:00',we:'22:00',provider:'auto',code:''},sget('jarvis.settings.v1',{}));
+var events=sget('jarvis.events.v1',null);
+function save(){sset('jarvis.events.v1',events)}
+function saveSettings(){sset('jarvis.settings.v1',settings)}
+function seed(){
+  var mon=mondayOf(new Date());
+  var e=function(off,s,en,t,c){return {id:uid(),title:t,date:ymd(addDays(mon,off)),start:s,end:en,cat:c,note:'',ex:true}};
+  return [
+    e(0,'10:00','11:30','Vorlesung Statistik','studium'),e(0,'18:00','19:15','Gym – Beine','gym'),
+    e(1,'09:00','12:00','Projektarbeit','arbeit'),e(1,'14:00','15:30','Lerngruppe','studium'),
+    e(2,'15:00','16:00','Teammeeting','arbeit'),e(3,'18:30','19:45','Gym – Rücken','gym'),
+    e(4,'12:30','13:30','Mittagessen mit Freunden','privat'),e(5,'11:00','12:00','Einkaufen','privat'),
+    e(6,'15:00','16:15','Gym – Oberkörper','gym'),e(6,'18:30','20:00','Abendessen mit Familie','privat'),
+    e(7,'09:00','10:30','Vorlesung Datenanalyse','studium'),e(7,'16:00','17:00','Teammeeting','arbeit')
+  ];
+}
+if(!Array.isArray(events)){events=seed();save()}
+
+var state={view:'day',sel:ymd(new Date()),hidden:new Set()};
+var lastCat='privat',editing=null,formCat='privat',sheetKind='';
+
+/* ---------- Termin-Logik ---------- */
+function byStart(a,b){return (a.start+a.end).localeCompare(b.start+b.end)}
+function visible(ds){return events.filter(function(e){return e.date===ds&&!state.hidden.has(e.cat)}).sort(byStart)}
+function layout(list){
+  var items=list.map(function(x){return Object.assign({},x,{_s:tm(x.start),_e:tm(x.end)})}),out=[],cl=[],cEnd=-1;
+  function flush(){
+    if(!cl.length)return;var ends=[];
+    cl.forEach(function(ev){var c=ends.findIndex(function(x){return x<=ev._s});if(c<0){c=ends.length;ends.push(0)}ends[c]=ev._e;ev._c=c});
+    cl.forEach(function(ev){ev._n=ends.length;out.push(ev)});cl=[];
+  }
+  items.forEach(function(ev){if(ev._s>=cEnd){flush();cEnd=-1}cl.push(ev);cEnd=Math.max(cEnd,ev._e)});
+  flush();return out;
+}
+function nextEvent(){
+  var ns=ymd(new Date()),nm=nowMin();
+  return events.slice().sort(function(a,b){return (a.date+a.start).localeCompare(b.date+b.start)})
+    .find(function(e){return e.date>ns||(e.date===ns&&tm(e.end)>nm)});
+}
+function freeSlots(ds){
+  var ws=tm(settings.ws),we=tm(settings.we);
+  if(ds===ymd(new Date()))ws=Math.max(ws,Math.ceil(nowMin()/5)*5);
+  var iv=events.filter(function(e){return e.date===ds}).map(function(e){return [tm(e.start),tm(e.end)]}).sort(function(a,b){return a[0]-b[0]});
+  var out=[],cur=ws;
+  for(var i=0;i<iv.length;i++){
+    var s=iv[i][0],e=iv[i][1];
+    if(s>cur){var g=Math.min(s,we);if(g-cur>=30)out.push([cur,g])}
+    cur=Math.max(cur,e);if(cur>=we)break;
+  }
+  if(we-cur>=30)out.push([cur,we]);
+  return out;
+}
+
+/* ---------- Rendering ---------- */
+function renderTop(){
+  var h=new Date().getHours();
+  $('#hello').textContent=(h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend')+', Daniel';
+  document.querySelectorAll('.seg button').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.v===state.view))});
+  var d=pd(state.sel),t;
+  if(state.view==='day')t=fLong.format(d);
+  else if(state.view==='week'){var m=mondayOf(d);t='KW '+isoWeek(m)+' · '+fShort.format(m)+' – '+fShort.format(addDays(m,6))}
+  else t=fMonth.format(d);
+  $('#ttl').innerHTML='<span>'+esc(t)+'</span><small>'+(state.sel===ymd(new Date())?'Heute':'<button class="lnk" id="b-today">Zu heute springen</button>')+'</small>';
+  $('#legend').innerHTML=Object.keys(CATS).map(function(k){return '<button class="chip" data-cat="'+k+'" aria-pressed="'+(!state.hidden.has(k))+'" style="--c:'+CATS[k].c+'"><i></i>'+CATS[k].n+'</button>'}).join('');
+}
+function renderNext(){
+  var n=nextEvent(),el=$('#next');
+  if(!n){el.dataset.id='';el.innerHTML='<span class="eyebrow">Nächster Termin</span><span class="nt">Alles frei</span><span class="nm">Keine anstehenden Termine. Tippe auf + für einen neuen Termin.</span>';return}
+  var now=new Date(),nm=nowMin(),s=tm(n.start),e=tm(n.end),st;
+  if(n.date===ymd(now))st=s<=nm?'Läuft gerade · noch '+dur(e-nm):'in '+dur(s-nm);
+  else if(n.date===ymd(addDays(now,1)))st='Morgen';
+  else st=fWd.format(pd(n.date))+', '+fShort.format(pd(n.date));
+  var c=CATS[n.cat]||CATS.privat;
+  el.dataset.id=n.id;
+  el.innerHTML='<span class="eyebrow">Nächster Termin</span><span class="nt">'+esc(n.title)+'</span><span class="nm"><span><span class="dotl" style="--c:'+c.c+'"></span>&nbsp;&nbsp;&nbsp;'+c.n+'</span><span>'+n.start+' – '+n.end+'</span><span class="when">'+st+'</span></span>';
+}
+function renderBanner(){
+  var b=$('#banner'),has=events.some(function(e){return e.ex});
+  b.hidden=!has;
+  if(has)b.innerHTML='<span>Gestrichelte Termine sind Beispiele zum Ausprobieren.</span><button id="rm-ex">Entfernen</button>';
+}
+function gridHTML(dates,hh,compact){
+  var n=dates.length,H=(END-START)*hh,ts=ymd(new Date()),nm=nowMin(),head='',gut='';
+  if(n>1)head='<div class="ghead" style="--n:'+n+'"><div></div>'+dates.map(function(d){var s=ymd(d);return '<button class="gh'+(s===ts?' today':'')+(s===state.sel?' sel':'')+'" data-day="'+s+'" aria-label="'+esc(fLong.format(d))+'"><small>'+WD[(d.getDay()+6)%7]+'</small><b>'+d.getDate()+'</b></button>'}).join('')+'</div>';
+  for(var h=START+1;h<END;h++)gut+='<i style="top:'+((h-START)*hh)+'px">'+pad(h)+'</i>';
+  var cols=dates.map(function(d){
+    var s=ymd(d),html='';
+    layout(visible(s)).forEach(function(ev){
+      if(ev._e<=START*60||ev._s>=END*60)return;
+      var top=(Math.max(ev._s,START*60)-START*60)/60*hh,bot=(Math.min(ev._e,END*60)-START*60)/60*hh,h2=Math.max(bot-top,compact?18:22);
+      var w=100/ev._n,l=ev._c*w,c=CATS[ev.cat]||CATS.privat;
+      html+='<button class="ev'+(ev.ex?' ex':'')+'" data-id="'+ev.id+'" style="top:'+top+'px;height:'+h2+'px;left:calc('+l+'% + 1px);width:calc('+w+'% - 2px);--c:'+c.c+';--cbg:'+rgba(c.c,.24)+'"><b>'+esc(ev.title)+'</b>'+(!compact&&h2>=40?'<span>'+ev.start+' – '+ev.end+'</span>':'')+'</button>';
+    });
+    if(s===ts&&nm>=START*60&&nm<END*60)html+='<div class="now" style="top:'+((nm-START*60)/60*hh)+'px"></div>';
+    return '<div class="gcol" data-date="'+s+'" data-hh="'+hh+'" style="height:'+H+'px;--hh:'+hh+'px">'+html+'</div>';
+  }).join('');
+  return '<div class="sc'+(compact?' compact':'')+'" id="sc">'+head+'<div class="gbody" style="--n:'+n+'"><div class="gut" style="height:'+H+'px">'+gut+'</div>'+cols+'</div></div>';
+}
+function monthHTML(d){
+  var start=mondayOf(new Date(d.getFullYear(),d.getMonth(),1)),ts=ymd(new Date()),cells='';
+  for(var i=0;i<42;i++){
+    var x=addDays(start,i),s=ymd(x),ev=visible(s);
+    var dots=ev.slice(0,4).map(function(e){return '<i style="--c:'+(CATS[e.cat]||CATS.privat).c+'"></i>'}).join('');
+    cells+='<button class="mc'+(x.getMonth()!==d.getMonth()?' oth':'')+(s===ts?' today':'')+(s===state.sel?' sel':'')+'" data-date="'+s+'" aria-label="'+esc(fLong.format(x))+(ev.length?', '+ev.length+' Termine':'')+'"><span>'+x.getDate()+'</span><div class="dots">'+dots+'</div></button>';
+  }
+  var list=visible(state.sel);
+  var rows=list.length?list.map(function(e){var c=CATS[e.cat]||CATS.privat;return '<button class="ar" data-id="'+e.id+'" style="--c:'+c.c+'"><span class="at">'+e.start+'<small>'+e.end+'</small></span><span><b>'+esc(e.title)+'</b><small>'+c.n+'</small></span></button>'}).join(''):'<p class="mute" style="margin:4px 0">Keine Termine an diesem Tag.</p>';
+  return '<div class="mh">'+WD.map(function(w){return '<span>'+w+'</span>'}).join('')+'</div><div class="mg">'+cells+'</div><div class="agenda"><div class="agh">'+esc(fLong.format(pd(state.sel)))+'</div>'+rows+'</div>';
+}
+function renderView(o){
+  var v=$('#view'),prev=$('#sc'),keep=(o&&o.keep&&prev)?prev.scrollTop:null,d=pd(state.sel),html,dates=[],hh=state.view==='day'?56:44;
+  if(state.view==='day'){dates=[d];html=gridHTML(dates,56,false)}
+  else if(state.view==='week'){var m=mondayOf(d);dates=[0,1,2,3,4,5,6].map(function(i){return addDays(m,i)});html=gridHTML(dates,44,true)}
+  else html=monthHTML(d);
+  v.innerHTML=html;
+  var sc=$('#sc');
+  if(sc){
+    var y;
+    if(keep!==null)y=keep;
+    else{
+      var ts=ymd(new Date()),min=480,ds=dates.map(ymd);
+      if(ds.indexOf(ts)>=0)min=nowMin()-60;
+      else{var all=events.filter(function(e){return ds.indexOf(e.date)>=0}).map(function(e){return tm(e.start)});if(all.length)min=Math.min.apply(null,all)-30}
+      y=Math.max(0,(min-START*60)/60*hh);
+    }
+    sc.scrollTop=y;
+  }
+}
+function renderFree(){
+  var ds=state.sel,sl=freeSlots(ds),tot=sl.reduce(function(a,x){return a+x[1]-x[0]},0);
+  $('#free').innerHTML='<div class="fh"><div><span class="eyebrow">Freie Zeitfenster</span><div class="ft">'+esc(ds===ymd(new Date())?'Heute':fLong.format(pd(ds)))+'</div></div><div class="tot">'+(tot?dur(tot)+' frei':'')+'</div></div>'
+    +(sl.length?'<div class="slots">'+sl.map(function(x){return '<button class="slot" data-s="'+x[0]+'" data-e="'+x[1]+'"><b>'+mt(x[0])+' – '+mt(x[1])+'</b><small>'+dur(x[1]-x[0])+'</small></button>'}).join('')+'</div><p class="fn">Tippe auf ein Zeitfenster, um dort einen Termin anzulegen.</p>':'<p class="mute" style="margin:0">Zwischen '+settings.ws+' und '+settings.we+' Uhr ist nichts frei.</p>');
+}
+function render(o){renderTop();renderNext();renderBanner();renderView(o);renderFree()}
+
+/* ---------- Navigation ---------- */
+function nav(dir){
+  var d=pd(state.sel);
+  if(state.view==='day')d=addDays(d,dir);
+  else if(state.view==='week')d=addDays(d,7*dir);
+  else{var day=d.getDate();d=new Date(d.getFullYear(),d.getMonth()+dir,1);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last))}
+  state.sel=ymd(d);render();
+}
+$('#b-prev').onclick=function(){nav(-1)};
+$('#b-next').onclick=function(){nav(1)};
+document.querySelector('.seg').addEventListener('click',function(e){var b=e.target.closest('button');if(b){state.view=b.dataset.v;render()}});
+$('#ttl').addEventListener('click',function(e){if(e.target.closest('#b-today')){state.sel=ymd(new Date());render()}});
+$('#legend').addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;var k=b.dataset.cat;state.hidden.has(k)?state.hidden.delete(k):state.hidden.add(k);render({keep:true})});
+$('#next').onclick=function(){var id=$('#next').dataset.id;if(id)openEvent(id);else openEvent(null)};
+$('#banner').addEventListener('click',function(e){if(e.target.closest('#rm-ex'))removeExamples()});
+$('#free').addEventListener('click',function(e){var b=e.target.closest('.slot');if(b){var s=+b.dataset.s,en=+b.dataset.e;openEvent(null,{date:state.sel,start:mt(s),end:mt(Math.min(s+60,en))})}});
+$('#view').addEventListener('click',function(e){
+  var t=e.target,x;
+  if((x=t.closest('.ev'))||(x=t.closest('.ar'))){openEvent(x.dataset.id);return}
+  if((x=t.closest('.gh'))){state.sel=x.dataset.day;state.view='day';render();return}
+  if((x=t.closest('.mc'))){state.sel=x.dataset.date;render();return}
+  if((x=t.closest('.gcol'))){
+    var r=x.getBoundingClientRect(),hh=+x.dataset.hh,h=Math.min(END-1,START+Math.floor((e.clientY-r.top)/hh));
+    state.sel=x.dataset.date;
+    openEvent(null,{date:x.dataset.date,start:mt(h*60),end:mt(Math.min(h*60+60,23*60+59))});
+  }
+});
+var tx=0,ty=0;
+$('#view').addEventListener('touchstart',function(e){tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+$('#view').addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>70&&Math.abs(dx)>1.7*Math.abs(dy))nav(dx<0?1:-1)},{passive:true});
+$('#b-add').onclick=function(){
+  var n=new Date(),s=state.sel===ymd(n)?Math.min(22,n.getHours()+1)*60:9*60;
+  openEvent(null,{date:state.sel,start:mt(s),end:mt(s+60)});
+};
+$('#b-set').onclick=function(){openSettings()};
+
+/* ---------- Sheets ---------- */
+function openSheet(html){
+  $('#sheet-body').innerHTML=html;
+  $('#scrim').hidden=false;$('#sheet').hidden=false;root.classList.add('sheet-open');
+  requestAnimationFrame(function(){requestAnimationFrame(function(){$('#scrim').classList.add('open');$('#sheet').classList.add('open')})});
+  $('#sheet').scrollTop=0;
+}
+function closeSheet(){
+  if(sheetKind==='assistant'||sheetKind==='settings')stopSpeak();
+  $('#scrim').classList.remove('open');$('#sheet').classList.remove('open');root.classList.remove('sheet-open');
+  setTimeout(function(){if(!$('#sheet').classList.contains('open')){$('#scrim').hidden=true;$('#sheet').hidden=true;$('#sheet-body').innerHTML=''}},300);
+  sheetKind='';
+}
+$('#scrim').onclick=closeSheet;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sheetKind)closeSheet()});
+var toastT;
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on')},2800)}
+function twoStep(btn,label,fn){
+  if(btn.dataset.arm){fn();return}
+  btn.dataset.arm='1';var old=btn.textContent;btn.textContent=label;btn.classList.add('danger');
+  setTimeout(function(){if(btn.isConnected){delete btn.dataset.arm;btn.textContent=old;btn.classList.remove('danger')}},4000);
+}
+
+/* Termin-Formular */
+function openEvent(id,preset){
+  sheetKind='event';
+  var ev=id?events.find(function(e){return e.id===id}):null;
+  var d=ev||Object.assign({title:'',cat:lastCat,date:state.sel,start:'09:00',end:'10:00',note:''},preset||{});
+  editing=ev?ev.id:null;formCat=d.cat in CATS?d.cat:'privat';
+  openSheet('<h2>'+(ev?'Termin bearbeiten':'Neuer Termin')+'</h2>'
+    +'<label class="fld"><span>Titel</span><input id="f-title" type="text" maxlength="80" autocomplete="off" placeholder="z. B. Vorlesung Statistik" value="'+esc(d.title)+'"></label>'
+    +'<div class="cats" id="f-cats" role="radiogroup" aria-label="Kategorie">'+Object.keys(CATS).map(function(k){return '<button class="cat" role="radio" data-cat="'+k+'" aria-checked="'+(k===formCat)+'" style="--c:'+CATS[k].c+';--cbg:'+rgba(CATS[k].c,.2)+'"><i></i>'+CATS[k].n+'</button>'}).join('')+'</div>'
+    +'<label class="fld"><span>Datum</span><input id="f-date" type="date" value="'+d.date+'"></label>'
+    +'<div class="row2"><label class="fld"><span>Beginn</span><input id="f-start" type="time" step="300" value="'+d.start+'"></label><label class="fld"><span>Ende</span><input id="f-end" type="time" step="300" value="'+d.end+'"></label></div>'
+    +'<label class="fld"><span>Notiz</span><textarea id="f-note" rows="2" maxlength="300" placeholder="Optional">'+esc(d.note||'')+'</textarea></label>'
+    +(ev&&ev.ex?'<p class="fn" style="margin-top:12px">Dieser Termin ist ein Beispiel. Nach dem Speichern zählt er als dein Termin.</p>':'')
+    +'<p class="err" id="f-err" role="alert"></p>'
+    +'<div class="acts">'+(ev?'<button class="btn ghost" id="f-del">Löschen</button>':'')+'<button class="btn" id="f-save">Speichern</button></div>');
+}
+function saveEvent(){
+  var title=$('#f-title').value.trim(),date=$('#f-date').value,s=$('#f-start').value,e=$('#f-end').value;
+  var err=function(m){$('#f-err').textContent=m};
+  if(!title)return err('Bitte gib einen Titel ein.');
+  if(!date||!s||!e)return err('Bitte Datum, Beginn und Ende angeben.');
+  if(tm(e)<=tm(s))return err('Das Ende muss nach dem Beginn liegen.');
+  var note=$('#f-note').value.trim(),rec,was=!!editing;
+  if(was){rec=events.find(function(x){return x.id===editing});Object.assign(rec,{title:title,date:date,start:s,end:e,cat:formCat,note:note});delete rec.ex}
+  else{rec={id:uid(),title:title,date:date,start:s,end:e,cat:formCat,note:note};events.push(rec)}
+  lastCat=formCat;save();state.sel=date;
+  var clash=events.find(function(x){return x.id!==rec.id&&x.date===date&&tm(x.start)<tm(e)&&tm(x.end)>tm(s)});
+  closeSheet();render();
+  toast(clash?'Gespeichert. Überschneidet sich mit „'+clash.title+'“.':(was?'Termin aktualisiert.':'Termin gespeichert.'));
+}
+function removeExamples(){events=events.filter(function(e){return !e.ex});save();render();toast('Beispieltermine entfernt.')}
+
+/* Status-Liste: lokal aktiv vs. noch nicht verbunden */
+function status(mode){
+  var synthOK=!!window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined',c=synthOK?currentVoice():null,rows=[];
+  if(mode==='all'){
+    rows.push(['Kalender, Kategorien, freie Zeitfenster','Läuft lokal in dieser App.','ok','Aktiv']);
+    rows.push(['Speicherung',storageOK?'Termine bleiben in diesem Browser auf diesem Gerät.':'Der Browser blockiert die Speicherung. Termine gehen beim Schließen verloren.',storageOK?'ok':'no',storageOK?'Aktiv':'Eingeschränkt']);
+    rows.push(['Sprachausgabe',voiceNote(),'no',!synthOK?'Nicht verfügbar':(c&&c.ru?'Experimentell':'Ersatzstimme')]);
+  }
+  if(mode==='all'||!aiOn())rows=rows.concat(aiRows());
+  rows.push(['Natürliche Gespräche über den Kalender','Braucht ein Sprachmodell.','no','Benötigt KI-Anbindung']);
+  rows.push(['Termine per Sprache verwalten','Braucht Spracherkennung und ein Sprachmodell. Die Seite hat hier keinen Mikrofonzugriff.','no','Benötigt KI-Anbindung']);
+  rows.push(['Morgenübersicht automatisch','Braucht eine geplante Hintergrundaufgabe mit Benachrichtigung. Vorlesen geht schon jetzt per Tipp.','no','Benötigt Server-Anbindung']);
+  rows.push(['Abgleich mit iCloud oder Google Kalender','Termine liegen nur in dieser App.','no','Benötigt Kalenderanbindung']);
+  return rows.map(function(r){return '<div class="st"><div><b>'+r[0]+'</b><small>'+esc(r[1])+'</small></div><span class="pill '+r[2]+'">'+r[3]+'</span></div>'}).join('');
+}
+
+/* Assistent */
+function openAssistant(){
+  sheetKind='assistant';
+  openSheet('<div class="jt">JARVIS</div><p class="mute" style="margin:6px 0 0">Wie kann ich helfen, Daniel?</p>'
+    +'<div class="grp"><span class="eyebrow">Jetzt verfügbar · lokal, ohne KI</span>'
+    +'<div class="qa"><button class="q" data-say="day">Tagesübersicht</button><button class="q" data-say="week">Wochenübersicht</button><button class="q" data-say="next">Nächster Termin</button></div>'
+    +'<div class="out" id="a-out" aria-live="polite">Wähle eine Übersicht. Jarvis liest sie dir mit der Stimme deines Geräts vor. Der Text entsteht aus deinen Terminen, nicht aus einer KI.</div>'
+    +'<button class="btn ghost" id="a-stop" hidden>Stopp</button></div>'
+    +'<div class="grp"><span class="eyebrow">Noch nicht verbunden</span>'
+    +'<div class="chat"><input type="text" id="a-in" placeholder="Frag Jarvis etwas zu deinem Kalender …" disabled aria-label="Frage an Jarvis, noch nicht verfügbar"><button class="mic" disabled aria-label="Spracheingabe, noch nicht verfügbar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>'
+    +status('off')+'</div>');
+}
+function daySummary(ds){
+  var list=events.filter(function(e){return e.date===ds}).sort(byStart),isT=ds===ymd(new Date()),h=new Date().getHours(),s='';
+  if(isT)s+=(h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend')+', Daniel. ';
+  var when=isT?'Heute':'Am '+fLong.format(pd(ds));
+  if(!list.length)s+=when+' hast du keine Termine.';
+  else{
+    s+=when+(list.length===1?' hast du einen Termin. ':' hast du '+list.length+' Termine. ');
+    s+=list.map(function(e){return 'Um '+e.start+' Uhr: '+e.title+', bis '+e.end+' Uhr.'}).join(' ');
+  }
+  var fr=freeSlots(ds);
+  if(fr.length){var b=fr.reduce(function(a,x){return x[1]-x[0]>a[1]-a[0]?x:a});s+=' Dein längstes freies Zeitfenster geht von '+mt(b[0])+' bis '+mt(b[1])+' Uhr.'}
+  return s;
+}
+function weekSummary(){
+  var m=mondayOf(pd(state.sel)),days=[0,1,2,3,4,5,6].map(function(i){return addDays(m,i)}),ds=days.map(ymd);
+  var inWeek=events.filter(function(e){return ds.indexOf(e.date)>=0});
+  var head='In der Kalenderwoche '+isoWeek(m)+' ';
+  if(!inWeek.length)return head+'hast du keine Termine.';
+  var per=days.map(function(d){return {d:d,n:inWeek.filter(function(e){return e.date===ymd(d)}).length}});
+  var top=per.reduce(function(a,x){return x.n>a.n?x:a});
+  var cats=Object.keys(CATS).map(function(k){return [CATS[k].n,inWeek.filter(function(e){return e.cat===k}).length]}).filter(function(x){return x[1]});
+  return head+'hast du '+inWeek.length+(inWeek.length===1?' Termin. ':' Termine. ')+'Am meisten los ist am '+fWd.format(top.d)+' mit '+top.n+'. Aufgeteilt: '+cats.map(function(x){return x[1]+' '+x[0]}).join(', ')+'.';
+}
+function nextSummary(){
+  var n=nextEvent();if(!n)return 'Du hast keine anstehenden Termine.';
+  var now=new Date(),nm=nowMin(),s=tm(n.start),e=tm(n.end);
+  if(n.date===ymd(now))return s<=nm?'Gerade läuft: '+n.title+', noch '+durS(e-nm)+'.':'Dein nächster Termin ist '+n.title+' um '+n.start+' Uhr, in '+durS(s-nm)+'.';
+  return 'Dein nächster Termin ist am '+fLong.format(pd(n.date))+' um '+n.start+' Uhr: '+n.title+'.';
+}
+function say(kind,btn){
+  var text=kind==='day'?daySummary(state.sel):kind==='week'?weekSummary():nextSummary();
+  var out=$('#a-out'),stop=$('#a-stop');
+  out.textContent=text;out.style.color='var(--fg)';stop.hidden=false;
+  speak(text,function(){var s=$('#a-stop');if(s)s.hidden=true});
+}
+
+/* Einstellungen */
+var f2=function(x){return (+x).toFixed(2).replace('.',',')};
+function voiceOptions(){
+  function opt(v){return '<option value="'+esc(v.voiceURI)+'"'+(settings.vid===v.voiceURI?' selected':'')+'>'+esc(v.name)+' ('+v.lang+')'+(FEM.test(v.name)?' · weiblich':'')+'</option>'}
+  var de=deVoices(),ru=ruVoices();
+  var h='<option value="auto"'+(!settings.vid||settings.vid==='auto'?' selected':'')+'>Automatisch · beste weibliche deutsche Stimme</option>';
+  if(ru.length)h+='<option value="auto-ru"'+(settings.vid==='auto-ru'?' selected':'')+'>Automatisch · russische Akzent-Näherung (experimentell)</option>';
+  if(de.length)h+='<optgroup label="Deutsch">'+de.map(opt).join('')+'</optgroup>';
+  if(ru.length)h+='<optgroup label="Russisch · experimentell, Akzent-Näherung">'+ru.map(opt).join('')+'</optgroup>';
+  return h;
+}
+function openSettings(){
+  sheetKind='settings';
+  var hasEx=events.some(function(e){return e.ex});
+  openSheet('<h2>Einstellungen</h2>'
+    +'<div class="srow"><div><b>Sprachausgabe</b><small>Jarvis spricht, die Kugel pulsiert mit.</small></div><button class="sw" id="s-voice" role="switch" aria-checked="'+settings.voice+'" aria-label="Sprachausgabe"><i></i></button></div>'
+    +'<div class="grp"><span class="eyebrow">KI-Stimme · ElevenLabs</span>'
+    +'<div class="st" style="border-top:0;padding-top:0"><div><b>Verbindung</b><small id="ai-note"></small></div><span class="pill no" id="ai-pill"></span></div>'
+    +'<label class="fld" style="margin-top:0"><span>Zugangscode</span><input type="password" id="s-code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Dein JARVIS_ACCESS_CODE" value="'+esc(settings.code||'')+'"></label>'
+    +'<label class="fld" style="margin-top:0"><span>Stimme verwenden</span><select id="s-prov"><option value="auto"'+(settings.provider!=='system'?' selected':'')+'>Automatisch (KI-Stimme)</option><option value="system"'+(settings.provider==='system'?' selected':'')+'>Nur Systemstimme</option></select></label>'
+    +'<div class="acts"><button class="btn ghost" id="s-connect">Verbindung prüfen</button><button class="btn ghost" id="s-clearcache">Aufnahmen löschen</button></div>'
+    +'<p class="fn" id="ai-use"></p>'
+    +'</div>'
+    +'<div class="grp"><span class="eyebrow">Stimme</span>'
+    +'<label class="fld" style="margin-top:0"><span>Stimmauswahl · Systemstimme (Ersatz)</span><select id="s-vid">'+voiceOptions()+'</select></label>'
+    +'<p class="fn" id="s-vnote">'+esc(vnote())+'</p>'
+    +'<div class="rv"><span>Sprechgeschwindigkeit</span><output id="o-rate">'+f2(settings.rate)+'</output></div>'
+    +'<input type="range" id="s-rate" min="0.6" max="1.3" step="0.02" value="'+settings.rate+'" aria-label="Sprechgeschwindigkeit">'
+    +'<div class="rv"><span>Tonhöhe</span><output id="o-pitch">'+f2(settings.pitch)+'</output></div>'
+    +'<input type="range" id="s-pitch" min="0.6" max="1.4" step="0.02" value="'+settings.pitch+'" aria-label="Tonhöhe">'
+    +'<p class="fn">Die Tonhöhe wirkt nur bei der Systemstimme. ElevenLabs hat keinen Tonhöhen-Regler, die Tonhöhe steckt in der Stimme, die du dort gestaltest.</p>'
+    +'<div class="acts"><button class="btn ghost" id="s-test">Probehören</button><button class="btn ghost" id="s-testsys">Systemstimme testen</button></div>'
+    +'<div class="acts"><button class="btn ghost" id="s-vreset">Zurücksetzen</button></div>'
+    +'</div>'
+    +'<div class="row2"><label class="fld"><span>Tag beginnt</span><input id="s-ws" type="time" value="'+settings.ws+'"></label><label class="fld"><span>Tag endet</span><input id="s-we" type="time" value="'+settings.we+'"></label></div>'
+    +'<p class="fn" style="margin-top:8px">In diesem Zeitraum sucht Jarvis freie Zeitfenster.</p>'
+    +'<div class="acts col" style="margin-top:18px"><button class="btn ghost" id="s-intro">Startanimation ansehen</button>'+(hasEx?'<button class="btn ghost" id="s-ex">Beispieltermine entfernen</button>':'')+'<button class="btn ghost" id="s-all">Alle Termine löschen</button></div>'
+    +'<div class="grp"><span class="eyebrow">Status</span><div>'+status('all')+'</div></div>'
+    +'<p class="fn" style="margin-top:14px">Systemstimme als Ersatz: In iOS unter Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen eine deutsche Premium-Stimme laden, für die experimentelle Variante auch eine russische. Danach diese Seite neu laden.</p>');
+  renderAI();
+}
+function testVoice(btn){
+  if(speakActive){stopSpeak();btn.textContent='Probehören';return}
+  if(!settings.voice){toast('Die Sprachausgabe ist ausgeschaltet.');return}
+  btn.textContent='Stopp';
+  speak(GREETING,function(){if(btn.isConnected)btn.textContent='Probehören'});
+}
+$('#sheet-body').addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  if(t.closest('#f-cats')){formCat=t.dataset.cat;document.querySelectorAll('#f-cats .cat').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.cat===formCat))});return}
+  if(t.dataset.say){say(t.dataset.say,t);return}
+  switch(t.id){
+    case 'f-save':saveEvent();break;
+    case 'f-del':twoStep(t,'Wirklich löschen?',function(){events=events.filter(function(x){return x.id!==editing});save();closeSheet();render();toast('Termin gelöscht.')});break;
+    case 'a-stop':stopSpeak();t.hidden=true;break;
+    case 's-voice':settings.voice=!settings.voice;t.setAttribute('aria-checked',String(settings.voice));saveSettings();if(!settings.voice)stopSpeak();break;
+    case 's-test':testVoice(t);break;
+    case 's-testsys':stopSpeak();if(!settings.voice){toast('Die Sprachausgabe ist ausgeschaltet.');break}lastEngine='system';speakSystem(GREETING,null);break;
+    case 's-connect':{var cv2=$('#s-code');if(cv2)settings.code=cv2.value.trim();saveSettings();ai.skipUntil=0;checkAI().then(function(){toast(aiInfo()[0].replace(/ Es fehlt: $/,''))});break}
+    case 's-clearcache':clearVoiceCache().then(function(){toast('Gespeicherte Aufnahmen gelöscht.')});break;
+    case 's-vreset':stopSpeak();settings.vid='auto';settings.rate=DEF_RATE;settings.pitch=DEF_PITCH;saveSettings();openSettings();break;
+    case 's-intro':closeSheet();replayIntro();break;
+    case 's-ex':removeExamples();closeSheet();break;
+    case 's-all':twoStep(t,'Wirklich alle löschen?',function(){events=[];save();closeSheet();render();toast('Alle Termine gelöscht.')});break;
+  }
+});
+$('#sheet-body').addEventListener('input',function(e){
+  var id=e.target.id;
+  if(id==='s-rate'){settings.rate=+e.target.value;$('#o-rate').textContent=f2(settings.rate)}
+  if(id==='s-pitch'){settings.pitch=+e.target.value;$('#o-pitch').textContent=f2(settings.pitch)}
+});
+$('#sheet-body').addEventListener('change',function(e){
+  var id=e.target.id;
+  if(id==='s-rate'||id==='s-pitch'){saveSettings();return}
+  if(id==='s-prov'){settings.provider=e.target.value;saveSettings();ai.skipUntil=0;checkAI();return}
+  if(id==='s-code'){settings.code=e.target.value.trim();saveSettings();return}
+  if(id==='s-vid'){settings.vid=e.target.value;saveSettings();$('#s-vnote').textContent=vnote();return}
+  if(id==='s-ws'||id==='s-we'){
+    var ws=$('#s-ws').value,we=$('#s-we').value;
+    if(ws&&we&&tm(we)-tm(ws)>=30){settings.ws=ws;settings.we=we;saveSettings();renderFree()}
+    else toast('Das Tagesende muss mindestens 30 Minuten nach dem Beginn liegen.');
+  }
+});
+
+/* ---------- Sprachausgabe ---------- */
+/* Stimmen-Anbieter: "system" nutzt die Stimmen des Geräts (Web Speech API).
+   "elevenlabs" ist nur vorbereitet und nicht verbunden, es wird nichts vorgetäuscht.
+   Spätere Anbindung: Text an einen eigenen Server schicken (er hält den API-Schlüssel und ruft ElevenLabs auf),
+   die Audiodaten über einen AudioContext abspielen und den Pegel eines AnalyserNode in orbState.level schreiben (0 bis 1).
+   Diese Seite darf keine fremden Server abfragen und darf keinen Schlüssel enthalten. */
+var PROVIDERS={
+  system:{label:'Systemstimme (dieses Gerät)',ready:true},
+  elevenlabs:{label:'ElevenLabs (KI-Stimme)',ready:false,needs:'Benötigt KI-Stimmen-Anbindung'}
+};
+var DEF_RATE=.88,DEF_PITCH=.92;
+
+/*PURE-START*/
+var UW=['null','ein','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
+var TW=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig'];
+function nw(n){
+  if(n<20)return UW[n];
+  if(n<100){var t=Math.floor(n/10),u=n%10;return (u?UW[u]+'und':'')+TW[t]}
+  return String(n).split('').map(function(d){return UW[+d]}).join(' ');
+}
+function ordw(n){
+  if(n===1)return 'ersten';if(n===3)return 'dritten';if(n===7)return 'siebten';if(n===8)return 'achten';
+  return n<20?nw(n)+'ten':nw(n)+'sten';
+}
+function durS(m){
+  var h=Math.floor(m/60),r=m%60,a=[];
+  if(h)a.push(h===1?'eine Stunde':h+' Stunden');
+  if(r)a.push(r===1?'eine Minute':r+' Minuten');
+  return a.join(' ');
+}
+/* Näherung für einen russischen Akzent: deutscher Text wird in kyrillische Schrift umgesetzt
+   und von einer russischen Systemstimme gelesen. Das ist keine echte Akzent-Synthese. */
+var DICT={jarvis:'джарвис',daniel:'даниэль',gym:'джим'};
+var VOW='aeiouäöüy';
+var TR={'tsch':'ч','sch':'ш','ch':'х','pf':'пф','ph':'ф','qu':'кв','ck':'к','tz':'ц','th':'т','dt':'т','ss':'сс','ß':'сс',
+  'ei':'ай','ey':'ай','ai':'ай','eu':'ой','äu':'ой','au':'ау','ie':'и','ee':'е','aa':'а','oo':'о','ja':'я','ju':'ю','jo':'ё','je':'е','ng':'нг',
+  'ä':'э','ö':'ё','ü':'ю','a':'а','b':'б','c':'к','d':'д','e':'е','f':'ф','g':'г','h':'х','i':'и','j':'й','k':'к','l':'л','m':'м','n':'н',
+  'o':'о','p':'п','q':'к','r':'р','s':'с','t':'т','u':'у','v':'ф','w':'в','x':'кс','y':'и','z':'ц'};
+function cyr(w){
+  if(DICT[w])return DICT[w];
+  w=w.replace(/([aeiouäöüy])h/g,'$1');
+  var out='',i=0;
+  if(/^sp/.test(w)){out='шп';i=2}else if(/^st/.test(w)){out='шт';i=2}
+  while(i<w.length){
+    var hit=null;
+    for(var L=4;L>=1&&!hit;L--){var k=w.substr(i,L);if(k.length===L&&TR[k]!==undefined)hit=[k,TR[k]]}
+    var k0=hit?hit[0]:w.charAt(i),v=hit?hit[1]:w.charAt(i);
+    if(k0==='s'){var nx=w.charAt(i+1);v=(nx&&VOW.indexOf(nx)>=0)?'з':'с'}
+    if(k0==='e'){var pv=w.charAt(i-1);v=(i===0||VOW.indexOf(pv)>=0)?'э':'е'}
+    out+=v;i+=k0.length;
+  }
+  return out;
+}
+function toRuAccent(t){
+  t=t.replace(/(\d{1,2}):(\d{2})(\s*Uhr)?/g,function(_,h,m){return nw(+h)+' Uhr'+(+m?' '+nw(+m):'')});
+  t=t.replace(/(\d{1,2})\.(?=\s)/g,function(_,d){return ordw(+d)});
+  t=t.replace(/\d+/g,function(d){return nw(+d)});
+  return t.replace(/[A-Za-zÄÖÜäöüß]+/g,function(w){return cyr(w.toLowerCase())});
+}
+/* Zerlegt Text in kurze Phrasen mit Pausen und wechselnder Betonung: Satzanfang etwas höher, Satzende fallend und langsamer. */
+function plan(text){
+  var out=[],safe=text.replace(/(\d)\./g,'$1\u0001'),sents=safe.match(/[^.!?]+[.!?]*/g)||[safe];
+  sents.forEach(function(s){
+    s=s.trim();if(!s)return;
+    var ph=s.match(/[^,;]+[,;]?/g)||[s],alt=[.02,-.02];
+    ph.forEach(function(p,i){
+      p=p.replace(/\u0001/g,'.').trim();if(!p)return;
+      var last=i===ph.length-1,end=p.charAt(p.length-1),dp,dr=0,pause;
+      if(last){dp=end==='?'?.05:-.05;dr=-.04;pause=end==='!'?560:end==='?'?480:520}
+      else{dp=i===0?.04:alt[i%2];pause=240}
+      out.push({t:p,dp:dp,dr:dr,pause:pause});
+    });
+  });
+  if(out.length)out[out.length-1].pause=0;
+  return out;
+}
+/* Macht Text für deutsche Systemstimmen sprechbar: Uhrzeiten als "10 Uhr 30", Gedankenstriche als Pause. */
+function deSpeak(t){
+  return t.replace(/(\d{1,2}):(\d{2})(\s*Uhr)?/g,function(_,h,m){return (+h)+' Uhr'+(+m?' '+(+m):'')})
+    .replace(/\s[–—-]\s/g,', ').replace(/&/g,' und ');
+}
+/*PURE-END*/
+
+/* Handgeschriebene Begrüßung mit Betonung: leicht steigend und freundlich, dann ruhig fallend */
+var GREETING=[
+  {t:'Hallo Daniel,',dp:.08,dr:-.04,pause:300},
+  {t:'ich bin Jarvis.',dp:.02,dr:-.03,pause:640},
+  {t:'Ich bin für dich da.',dp:-.05,dr:-.08,pause:0}
+];
+
+var synth=window.speechSynthesis||null,voices=[];
+function loadVoices(){try{voices=synth?synth.getVoices():[]}catch(e){voices=[]}}
+if(synth){loadVoices();try{synth.addEventListener('voiceschanged',loadVoices)}catch(e){synth.onvoiceschanged=loadVoices}}
+var NOV=/eddy|flo\b|grandma|grandpa|rocko|sandy|shelley|reed|bad news|bahh|bells|boing|bubbles|cellos|wobble|jester|organ|superstar|whisper|zarvox|trinoids|good news|hysterical|deranged/i;
+var FEM=/anna|helena|petra|katja|amala|marlene|vicki|sabine|hedda|steffi|linda|lena|milena|katya|irina|female|weiblich/i;
+var MALE=/markus|martin|yannick|viktor|stefan|jonas|conrad|florian|hans|thomas|yuri|pavel|male|männlich/i;
+function isMale(v){return MALE.test(v.name)&&!FEM.test(v.name)}
+function deVoices(){return voices.filter(function(v){return /^de/i.test(v.lang)&&!NOV.test(v.name)})}
+function ruVoices(){return voices.filter(function(v){return /^ru/i.test(v.lang)&&!NOV.test(v.name)})}
+function vscore(v){
+  var s=0;
+  if(FEM.test(v.name))s+=4;if(isMale(v))s-=4;
+  if(/enhanced|premium|erweitert|улучшен/i.test(v.name+' '+v.voiceURI))s+=3;
+  if(/de-DE|ru-RU/i.test(v.lang))s+=1;if(v.localService)s+=.5;
+  return s;
+}
+function bestOf(list){var b=null,bs=-99;list.forEach(function(v){var s=vscore(v);if(s>bs){bs=s;b=v}});return b}
+function currentVoice(){
+  var v=null,a=settings.vid;
+  if(a&&a!=='auto'&&a!=='auto-ru')v=voices.find(function(x){return x.voiceURI===a})||null;
+  var auto=!v;
+  if(!v)v=(a==='auto-ru'&&ruVoices().length)?bestOf(ruVoices()):bestOf(deVoices());
+  return v?{v:v,ru:/^ru/i.test(v.lang),auto:auto}:null;
+}
+function voiceNote(){
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined')return 'Dieser Browser bietet keine Sprachausgabe.';
+  var c=currentVoice();
+  if(!c)return 'Keine deutsche Stimme gefunden. Das Gerät nutzt seine Standardstimme.';
+  if(c.ru)return 'Experimentell: '+c.v.name+' liest deutschen Text in kyrillischer Umschrift. Das klingt nach Russisch, nicht nach Deutsch mit Akzent, und nicht jeder Satz wird sauber ausgesprochen.';
+  return (c.auto?'Ersatzstimme: ':'')+c.v.name+' ('+c.v.lang+'), '+(FEM.test(c.v.name)?'weibliche ':'')+'deutsche Systemstimme ohne russischen Akzent. Ein echter Akzent braucht eine KI-Stimme.';
+}
+
+var orbState={speaking:false,kick:0,amp:.05,t:0,pt:0,pulses:[],level:null},speakTok=0,speakActive=false;
+var clampN=function(x,a,b){return Math.max(a,Math.min(b,x))};
+function speakSystem(input,done){
+  var tok=++speakTok,fin=false,timers=[];
+  var phrases=typeof input==='string'?plan(input):input;
+  var cur=currentVoice(),ru=!!(cur&&cur.ru);
+  var est=function(t){return Math.max(900,t.length*80/(settings.rate/.9))};
+  speakActive=true;orbState.speaking=true;
+  var finish=function(){
+    if(fin)return;fin=true;timers.forEach(clearTimeout);
+    if(tok===speakTok){speakActive=false;orbState.speaking=false;if(done)done()}
+  };
+  if(!settings.voice||!synth||typeof SpeechSynthesisUtterance==='undefined'){
+    var total=phrases.reduce(function(a,p){return a+est(p.t)+(p.pause||0)},0);
+    timers.push(setTimeout(finish,Math.min(total,4500)));return;
+  }
+  try{synth.cancel()}catch(e){}
+  var i=0;
+  function next(){
+    if(fin||tok!==speakTok)return;
+    if(i>=phrases.length){finish();return}
+    var p=phrases[i++],ended=false,guard;
+    var u=new SpeechSynthesisUtterance(ru?toRuAccent(p.t):deSpeak(p.t));
+    if(cur){u.voice=cur.v;u.lang=cur.v.lang}else u.lang='de-DE';
+    u.pitch=clampN(settings.pitch+(p.dp||0),.5,1.8);
+    u.rate=clampN(settings.rate+(p.dr||0),.5,1.6);
+    u.volume=1;
+    var onEnd=function(){
+      if(ended)return;ended=true;clearTimeout(guard);
+      if(fin||tok!==speakTok)return;
+      orbState.speaking=false;
+      if(i>=phrases.length){finish();return}
+      timers.push(setTimeout(function(){if(fin||tok!==speakTok)return;orbState.speaking=true;next()},p.pause||0));
+    };
+    guard=setTimeout(onEnd,Math.max(est(p.t)*2.5,5000));timers.push(guard);
+    u.onstart=function(){orbState.speaking=true};
+    u.onboundary=function(){orbState.kick=1};
+    u.onend=onEnd;u.onerror=onEnd;
+    try{synth.speak(u)}catch(e){onEnd()}
+  }
+  next();
+}
+function stopSpeak(){
+  speakTok++;speakActive=false;orbState.speaking=false;orbState.level=null;
+  try{if(asrc){asrc.onended=null;asrc.stop()}}catch(e){}asrc=null;
+  try{if(synth)synth.cancel()}catch(e){}
+}
+
+/* ---------- KI-Stimme (ElevenLabs über deinen eigenen Server) ----------
+   Ablauf: Text geht an /api/speak (dein Vercel-Server). Der Server hält den ElevenLabs-Schlüssel und liefert MP3 zurück.
+   Die App spielt das MP3 über Web Audio ab. Ein Analyser misst die Lautstärke, die Kugel pulsiert damit.
+   Jede erzeugte Aufnahme wird auf dem Gerät gespeichert, die Begrüßung kostet also nur beim ersten Mal. */
+var API='/api/speak';
+var ai={state:'unknown',missing:'',rev:'',model:'',skipUntil:0,pending:null};
+var actx=null,asrc=null,lastEngine='',lastToast=0;
+var AI_TEXT={
+  unknown:['Noch nicht geprüft.','no','Nicht geprüft'],
+  checking:['Verbindung wird geprüft …','no','Prüfe …'],
+  off:['Ausgeschaltet. Jarvis nutzt nur die Systemstimme.','no','Aus'],
+  ready:['Verbunden. Jarvis spricht mit der KI-Stimme.','ok','Aktiv'],
+  nocode:['Der Server läuft. Trage deinen Zugangscode ein und tippe auf „Verbindung prüfen“.','no','Code fehlt'],
+  badcode:['Der Zugangscode stimmt nicht.','no','Code falsch'],
+  locked:['Zu viele falsche Codes. Warte etwa 15 Minuten.','no','Gesperrt'],
+  unconfigured:['Der Server läuft, ist aber noch nicht fertig eingerichtet. Es fehlt: ','no','Einrichtung offen'],
+  noserver:['Kein Jarvis-Server erreichbar. Das ist normal in der Vorschau, ohne Internet oder vor der Einrichtung. Jarvis nutzt die Systemstimme.','no','Kein Server']
+};
+function aiOn(){return settings.provider!=='system'&&ai.state==='ready'&&Date.now()>=ai.skipUntil}
+function aiInfo(){var t=AI_TEXT[ai.state]||AI_TEXT.unknown;return [t[0]+(ai.state==='unconfigured'?ai.missing:''),t[1],t[2]]}
+function aiRows(){
+  var i=aiInfo(),ok=ai.state==='ready'&&settings.provider!=='system';
+  return [
+    ['Russischer Akzent',ok?'Der Akzent kommt von der Stimme, die du in ElevenLabs gestaltet hast. Wie deutlich er klingt, hängt von deiner Stimmbeschreibung ab.':'Mit Systemstimmen nicht umsetzbar. Er braucht die KI-Stimme. Die russische Stimme in der Stimmauswahl ist nur eine grobe Näherung.',ok?'ok':'no',ok?'Über KI-Stimme':'Benötigt KI-Stimme'],
+    ['KI-Stimme (ElevenLabs)',i[0],i[1],i[2]]
+  ];
+}
+function renderAI(){
+  var i=aiInfo(),p=$('#ai-pill'),n=$('#ai-note'),u=$('#ai-use');
+  if(p){p.textContent=i[2];p.className='pill '+i[1]}
+  if(n)n.textContent=i[0];
+  if(u)u.textContent=usageText();
+  var v=$('#s-vnote');if(v)v.textContent=vnote();
+}
+function vnote(){return (aiOn()?'Die KI-Stimme ist aktiv. Diese Systemstimme springt nur bei Verbindungsproblemen ein. ':'')+voiceNote()}
+function checkAI(){
+  if(settings.provider==='system'){ai.state='off';renderAI();return Promise.resolve()}
+  ai.state='checking';renderAI();
+  var h={};if(settings.code)h['x-jarvis-code']=settings.code;
+  ai.pending=fetch(API,{headers:h,cache:'no-store'}).then(function(r){
+    if(!/json/.test(r.headers.get('content-type')||''))throw new Error('nojson');
+    return r.json().then(function(j){return {s:r.status,j:j}});
+  }).then(function(x){
+    var j=x.j||{};
+    if(x.s===429){ai.state='locked'}
+    else if(!j.configured){ai.state='unconfigured';ai.missing=(j.missing||[]).join(', ')}
+    else if(!settings.code){ai.state='nocode'}
+    else if(j.auth===false){ai.state='badcode'}
+    else if(j.auth===true){ai.state='ready';ai.model=j.model||'';ai.rev=j.rev||'';ai.skipUntil=0}
+    else ai.state='nocode';
+  }).catch(function(){ai.state='noserver'}).then(function(){
+    ai.pending=null;renderAI();
+    if(ai.state==='ready')warmGreeting();
+  });
+  return ai.pending;
+}
+
+/* Zwischenspeicher: Cache Storage plus Arbeitsspeicher. Der Schlüssel enthält Text, Tempo, Modell und Stimmen-Prüfsumme. */
+var VCACHE='jarvis-voice-v1',mem={};
+function fnv(s,seed){var h=seed>>>0;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return ('00000000'+h.toString(16)).slice(-8)}
+function aiSpeed(){return clampN(settings.rate/.88*.95,.7,1.2)}
+function keyFor(chunk){
+  var s=JSON.stringify([2,ai.rev,ai.model,Math.round(aiSpeed()*100),chunk.map(function(p){return [p.t,p.pause||0]})]);
+  return fnv(s,2166136261)+fnv(s,5381)+s.length.toString(16);
+}
+function cacheGet(k){
+  if(mem[k])return Promise.resolve(mem[k]);
+  if(!window.caches)return Promise.resolve(null);
+  return caches.open(VCACHE).then(function(c){return c.match('/__voice/'+k)}).then(function(r){return r?r.arrayBuffer():null}).catch(function(){return null});
+}
+function cachePut(k,buf){
+  var keys=Object.keys(mem);if(keys.length>12)delete mem[keys[0]];
+  mem[k]=buf;
+  if(!window.caches)return;
+  caches.open(VCACHE).then(function(c){
+    return c.put('/__voice/'+k,new Response(buf.slice(0),{headers:{'Content-Type':'audio/mpeg'}})).then(function(){return c.keys()}).then(function(list){
+      if(list.length>80)return Promise.all(list.slice(0,list.length-80).map(function(r){return c.delete(r)}));
+    });
+  }).catch(function(){});
+}
+function clearVoiceCache(){mem={};return (window.caches?caches.delete(VCACHE):Promise.resolve()).catch(function(){})}
+
+/* Zählt, was der Server für dich erzeugt hat (nur auf diesem Gerät) */
+function usage(){
+  var u=sget('jarvis.usage.v1',{}),d=new Date(),day=ymd(d),mon=day.slice(0,7);
+  if(u.day!==day){u.day=day;u.d=0}
+  if(u.mon!==mon){u.mon=mon;u.m=0}
+  return u;
+}
+function addUsage(n){var u=usage();u.d=(u.d||0)+n;u.m=(u.m||0)+n;sset('jarvis.usage.v1',u)}
+function usageText(){
+  var u=usage(),nf=function(x){return (x||0).toLocaleString('de-DE')};
+  return 'Von diesem Gerät erzeugt: heute '+nf(u.d)+' Zeichen, diesen Monat '+nf(u.m)+' Zeichen. Gespeicherte Aufnahmen kosten nichts. Der genaue Verbrauch steht in deinem ElevenLabs-Konto.'+(lastEngine?' Zuletzt gesprochen mit: '+(lastEngine==='ai'?'KI-Stimme.':'Systemstimme (Ersatz).'):'');
+}
+
+function chunkPhrases(phrases){
+  var out=[],cur=[],n=0;
+  phrases.forEach(function(p){
+    var t=p.t;
+    while(t.length>480){var cut=t.lastIndexOf(' ',480);if(cut<200)cut=480;out.push([{t:t.slice(0,cut),pause:0}]);t=t.slice(cut).trim()}
+    var q={t:t,pause:p.pause||0};
+    if(n+t.length>420&&cur.length){out.push(cur);cur=[];n=0}
+    cur.push(q);n+=t.length;
+  });
+  if(cur.length)out.push(cur);
+  return out;
+}
+function fetchAudio(chunk){
+  var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctl)ctl.abort()},20000);
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-jarvis-code':settings.code||''},body:JSON.stringify({phrases:chunk,speed:aiSpeed()}),signal:ctl?ctl.signal:undefined}).then(function(r){
+    clearTimeout(t);
+    if(r.ok&&/audio/.test(r.headers.get('content-type')||''))return r.arrayBuffer();
+    return r.json().catch(function(){return {}}).then(function(j){var e=new Error(j.message||'Serverfehler');e.code=j.error||('http'+r.status);throw e});
+  },function(e){clearTimeout(t);var x=new Error('Keine Verbindung');x.code='network';throw x});
+}
+/* liefert immer {buf} oder {err} */
+function getChunk(chunk){
+  var k=keyFor(chunk);
+  return cacheGet(k).then(function(hit){
+    if(hit)return {buf:hit};
+    return fetchAudio(chunk).then(function(buf){
+      cachePut(k,buf);
+      addUsage(chunk.reduce(function(a,p){return a+p.t.length},0));
+      return {buf:buf};
+    }).catch(function(err){return {err:err}});
+  });
+}
+function warmGreeting(){
+  if(settings.provider==='system')return;
+  getChunk(GREETING).then(function(r){if(r.err)return;renderAI()});
+}
+function ensureCtx(){
+  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  if(!actx)actx=new AC();
+  if(actx.state==='suspended'){try{actx.resume()}catch(e){}}
+  return actx;
+}
+function decode(buf){
+  return new Promise(function(ok,no){
+    try{var p=actx.decodeAudioData(buf.slice(0),ok,no);if(p&&p.catch)p.catch(no)}catch(e){no(e)}
+  });
+}
+function aiProblem(err){
+  var c=err&&err.code,msg;
+  if(c==='code'){ai.state='badcode'}
+  else if(c==='not_configured'){ai.state='unconfigured'}
+  else if(c==='eleven_quota'||c==='daily'||c==='rate'||c==='eleven_plan'||c==='eleven_key'||c==='eleven_voice'){ai.skipUntil=Date.now()+10*60*1000}
+  else{ai.skipUntil=Date.now()+60*1000}
+  msg=(err&&err.message)||'Keine Verbindung';
+  renderAI();
+  if(Date.now()-lastToast>15000){lastToast=Date.now();toast('KI-Stimme nicht verfügbar: '+msg+(/Systemstimme/.test(msg)?'':' Jarvis nutzt die Systemstimme.'))}
+}
+
+function speak(input,done){
+  var phrases=typeof input==='string'?plan(input):input;
+  if(settings.voice&&settings.provider!=='system'&&ai.pending){
+    var tok0=speakTok;
+    Promise.race([ai.pending,new Promise(function(r){setTimeout(r,1500)})]).then(function(){
+      if(tok0!==speakTok)return;
+      go();
+    });
+    return;
+  }
+  go();
+  function go(){
+    if(settings.voice&&aiOn()&&ensureCtx())return speakAI(phrases,done);
+    lastEngine='system';renderAI();
+    return speakSystem(phrases,done);
+  }
+}
+function speakAI(phrases,done){
+  var tok=++speakTok,chunks=chunkPhrases(phrases),pre=null;
+  speakActive=true;orbState.speaking=false;orbState.level=null;
+  var finish=function(){
+    if(tok!==speakTok)return;
+    speakActive=false;orbState.speaking=false;orbState.level=null;
+    if(done)done();
+  };
+  var fallback=function(i,err){
+    if(tok!==speakTok)return;
+    aiProblem(err);
+    var rest=[];for(var k=i;k<chunks.length;k++)rest=rest.concat(chunks[k]);
+    lastEngine='system';renderAI();
+    speakSystem(rest,done);
+  };
+  var play=function(i){
+    if(tok!==speakTok)return;
+    if(i>=chunks.length){finish();return}
+    var cur=pre||getChunk(chunks[i]);pre=null;
+    cur.then(function(r){
+      if(tok!==speakTok)return;
+      if(r.err)return fallback(i,r.err);
+      if(i+1<chunks.length)pre=getChunk(chunks[i+1]);
+      return decode(r.buf).then(function(audio){
+        if(tok!==speakTok)return;
+        ensureCtx();
+        var src=actx.createBufferSource(),an=actx.createAnalyser(),data,t0=performance.now(),heard=false;
+        an.fftSize=512;data=new Uint8Array(an.fftSize);
+        src.buffer=audio;src.connect(an);an.connect(actx.destination);asrc=src;
+        lastEngine='ai';orbState.speaking=true;
+        (function loop(){
+          if(tok!==speakTok||asrc!==src)return;
+          an.getByteTimeDomainData(data);
+          var s=0,k,v;for(k=0;k<data.length;k++){v=(data[k]-128)/128;s+=v*v}
+          var rms=Math.sqrt(s/data.length);
+          if(rms>.004)heard=true;
+          /* Liefert der Analyser auf diesem Gerät nichts, übernimmt die Kugel ihre eigene Sprechbewegung */
+          orbState.level=(!heard&&performance.now()-t0>600)?null:clampN(rms*3.4,0,1);
+          requestAnimationFrame(loop);
+        })();
+        src.onended=function(){
+          if(tok!==speakTok||asrc!==src)return;
+          asrc=null;orbState.level=null;orbState.speaking=false;
+          if(i+1>=chunks.length){finish();return}
+          setTimeout(function(){orbState.speaking=true;play(i+1)},300);
+        };
+        src.start();
+        renderAI();
+      },function(){fallback(i,{code:'decode',message:'Die Audiodaten waren nicht lesbar.'})});
+    });
+  };
+  play(0);
+}
+
+/* ---------- Startanimation ---------- */
+var introStarted=false;
+function startIntro(){
+  if(introStarted||!root.classList.contains('intro'))return;
+  introStarted=true;
+  $('#intro-hint').classList.add('off');
+  var cap=$('#intro-cap');
+  cap.textContent=GREETING.map(function(p){return p.t}).join(' ');cap.classList.add('on');
+  speak(GREETING,function(){setTimeout(endIntro,500)});
+}
+function endIntro(){
+  root.classList.remove('intro');$('#intro').classList.add('gone');
+  state.sel=ymd(new Date());render();
+}
+function replayIntro(){
+  introStarted=false;stopSpeak();
+  $('#intro-hint').classList.remove('off');$('#intro-cap').classList.remove('on');
+  root.classList.add('intro');$('#intro').classList.remove('gone');
+}
+$('#intro').addEventListener('click',startIntro);
+$('#orb').addEventListener('click',function(){
+  if(root.classList.contains('intro')){startIntro();return}
+  if(sheetKind==='assistant'){closeSheet();return}
+  if(sheetKind)return;
+  openAssistant();
+});
+$('#orb').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#orb').click()}});
+
+/* ---------- Energiekugel (Canvas) ---------- */
+var cv=$('#orbc'),cx=cv.getContext('2d'),SZ=360,dpr=Math.min(window.devicePixelRatio||1,2.5);
+cv.width=SZ*dpr;cv.height=SZ*dpr;
+var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var N=420,pts=[];
+for(var i=0;i<N;i++){var y=1-(i+.5)/N*2,r=Math.sqrt(1-y*y),a=i*2.399963;pts.push({x:Math.cos(a)*r,y:y,z:Math.sin(a)*r,s:Math.random()*6.28,b:Math.random()})}
+var rings=[{r:1.42,tx:1.15,tz:.25,sp:.5,w:1.3},{r:1.68,tx:.55,tz:-.6,sp:-.35,w:1.1},{r:1.95,tx:1.4,tz:.9,sp:.25,w:.9}];
+var last=0;
+function frame(ts){
+  var dt=Math.min(.05,(ts-last)/1000||.016);last=ts;
+  var o=orbState;o.t+=dt;
+  var t=o.t,sp=reduce?.3:1;
+  var target=o.level!=null?.05+o.level*.6:o.speaking?.3+.28*Math.abs(Math.sin(t*8.5))*Math.abs(Math.sin(t*2.7+1))+o.kick*.3:.04+.02*Math.sin(t*1.6);
+  o.kick=Math.max(0,o.kick-dt*3.2);
+  o.amp+=(target-o.amp)*Math.min(1,dt*9);
+  var amp=o.amp,C=SZ/2,R=82,g;
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,SZ,SZ);
+  cx.globalCompositeOperation='lighter';
+  g=cx.createRadialGradient(C,C,R*.3,C,C,R*(2.1+amp*.8));
+  g.addColorStop(0,'rgba(40,130,255,'+(.30+amp*.5)+')');g.addColorStop(.45,'rgba(20,90,255,'+(.12+amp*.25)+')');g.addColorStop(1,'rgba(0,40,255,0)');
+  cx.fillStyle=g;cx.fillRect(0,0,SZ,SZ);
+  var Rb=R*(1+amp*.08);
+  g=cx.createRadialGradient(C-Rb*.3,C-Rb*.35,Rb*.1,C,C,Rb);
+  g.addColorStop(0,'rgba(120,200,255,.38)');g.addColorStop(.55,'rgba(25,110,240,.22)');g.addColorStop(.9,'rgba(60,160,255,.46)');g.addColorStop(1,'rgba(120,200,255,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(C,C,Rb,0,6.2832);cx.fill();
+  g=cx.createRadialGradient(C,C,0,C,C,R*.6);
+  g.addColorStop(0,'rgba(190,230,255,'+(.35+amp*.6)+')');g.addColorStop(1,'rgba(60,150,255,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(C,C,R*.6,0,6.2832);cx.fill();
+  /* Partikel */
+  var ry=t*.35*sp,cY=Math.cos(ry),sY=Math.sin(ry),cX=Math.cos(.42),sX=Math.sin(.42);
+  for(var k=0;k<N;k++){
+    var p=pts[k],x1=p.x*cY+p.z*sY,z1=-p.x*sY+p.z*cY,y1=p.y*cX-z1*sX,z2=p.y*sX+z1*cX;
+    var rr=Rb*(1+.06*Math.sin(t*3+p.s)*(.3+amp*2)),pe=1/(1-z2*.25),depth=(z2+1)/2;
+    var al=.15+.85*depth*(.7+.3*Math.sin(t*2+p.s*3));
+    var sz=(.7+1.5*depth)*(1+amp*.6)*(p.b>.93?1.8:1);
+    cx.fillStyle='rgba(120,195,255,'+al.toFixed(3)+')';
+    cx.beginPath();cx.arc(C+x1*rr*pe,C+y1*rr*pe,sz,0,6.2832);cx.fill();
+  }
+  /* Ringe */
+  rings.forEach(function(rg,i){
+    var rad=R*rg.r*(1+.035*Math.sin(t*2.1+i*1.7)+amp*.1),rot=t*rg.sp*sp,prev=null,cT=Math.cos(rg.tx),sT=Math.sin(rg.tx),cZ=Math.cos(rg.tz),sZ=Math.sin(rg.tz);
+    for(var q=0;q<=72;q++){
+      var th=q/72*6.2832+rot,x=Math.cos(th)*rad,y=Math.sin(th)*rad;
+      var y2=y*cT,z=y*sT,x3=x*cZ-y2*sZ,y3=x*sZ+y2*cZ,depth=(z/rad+1)/2,px=C+x3,py=C+y3;
+      if(prev){
+        cx.strokeStyle='rgba(90,180,255,'+((.10+.5*depth)*(.7+amp*.8)).toFixed(3)+')';
+        cx.lineWidth=rg.w*(.6+depth);cx.beginPath();cx.moveTo(prev[0],prev[1]);cx.lineTo(px,py);cx.stroke();
+      }
+      prev=[px,py];
+    }
+  });
+  /* pulsierende Wellen */
+  o.pt+=dt;if(o.pt>(o.speaking?.8:3.2)){o.pt=0;o.pulses.push({p:0})}
+  o.pulses.forEach(function(pl){
+    pl.p+=dt*(o.speaking?.9:.45);
+    var al=(1-pl.p)*(o.speaking?.5:.22);
+    if(al>0){cx.strokeStyle='rgba(110,190,255,'+al.toFixed(3)+')';cx.lineWidth=1.4;cx.beginPath();cx.arc(C,C,R*(1.05+pl.p*1.05),0,6.2832);cx.stroke()}
+  });
+  o.pulses=o.pulses.filter(function(pl){return pl.p<1});
+  cx.globalCompositeOperation='source-over';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+requestAnimationFrame(function(){requestAnimationFrame(function(){$('#orb').classList.remove('no-anim')})});
+
+/* ---------- Start ---------- */
+render();
+checkAI();
+/* iOS erlaubt Ton erst nach einer Berührung: beim ersten Tippen wird der Audiokontext freigeschaltet */
+(function(){
+  var done=false;
+  function unlock(){
+    if(done)return;done=true;
+    var c=ensureCtx();
+    try{if(c){var b=c.createBuffer(1,1,22050),s2=c.createBufferSource();s2.buffer=b;s2.connect(c.destination);s2.start(0)}}catch(e){}
+    ['touchend','pointerdown','click'].forEach(function(n){document.removeEventListener(n,unlock,true)});
+  }
+  ['touchend','pointerdown','click'].forEach(function(n){document.addEventListener(n,unlock,true)});
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})});
+}
+setInterval(function(){if(!sheetKind&&!root.classList.contains('intro'))render({keep:true})},60000);
+})();
+</script>
+
+</body></html>
